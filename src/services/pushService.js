@@ -45,7 +45,12 @@ async function sendPush(fcmToken, { title, body, data = {} }) {
   if (!fcm || !fcmToken) return false;
 
   try {
-    await fcm.messaging().send({
+    // Same v12+ modular-API split as admin.cert() above — admin.messaging()
+    // no longer exists on the top-level export either; it moved to its own
+    // entry point (getMessaging(), defaults to the app initializeApp()
+    // registered above when called with no argument).
+    const { getMessaging } = require('firebase-admin/messaging');
+    await getMessaging().send({
       token: fcmToken,
       notification: { title, body },
       data,
