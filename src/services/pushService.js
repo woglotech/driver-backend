@@ -23,8 +23,13 @@ function getAdmin() {
     const serviceAccount = raw.trim().startsWith('{')
       ? JSON.parse(raw)
       : require(raw);
+    // firebase-admin v12+ dropped the old admin.credential.cert(...)
+    // namespace in favor of a flat top-level export — admin.credential is
+    // undefined on the installed v14.x, which would throw on every single
+    // init attempt here and silently disable push with no visible failure
+    // beyond this one console.warn (see the catch below).
     firebaseAdmin.initializeApp({
-      credential: firebaseAdmin.credential.cert(serviceAccount),
+      credential: firebaseAdmin.cert(serviceAccount),
     });
     admin = firebaseAdmin;
     return admin;
