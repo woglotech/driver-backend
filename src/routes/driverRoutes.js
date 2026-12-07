@@ -43,6 +43,8 @@ router.get('/calendar', driverController.getCalendar);
 router.get('/calendar/availability', driverController.getCalendarAvailability);
 router.post('/calendar/update-status', driverController.updateCalendarStatus);
 
+router.post('/fcm-token', driverController.registerFcmToken);
+
 router.get('/notifications', driverController.getNotifications);
 router.get('/notifications/unread-count', driverController.getUnreadNotificationCount);
 router.put('/notifications/mark-all-read', driverController.markAllNotificationsRead);

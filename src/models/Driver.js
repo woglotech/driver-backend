@@ -53,6 +53,14 @@ const driverSchema = new mongoose.Schema({
   // (the old value stops working), and cleared on logout.
   refreshToken: { type: String },
   refreshTokenExpiresAt: { type: Date },
+  // Current device's FCM registration token — lets pushService send this
+  // driver a real phone notification (trip assigned/cancelled) instead of
+  // relying solely on the in-app notification list, which only updates
+  // while the app is open and polling. Overwritten on every login/token
+  // refresh (see driverController.registerFcmToken), so only the most
+  // recently active device receives pushes, matching the single-device
+  // session model above.
+  fcmToken: { type: String },
 }, { timestamps: true });
 
 // Admin panel's listDrivers filters by kycStatus (or nothing, for "All") and

@@ -15,6 +15,7 @@ const VendorRequest = require('../models/VendorRequest');
 const Vehicle = require('../models/Vehicle');
 const Event = require('../models/Event');
 const Notification = require('../models/Notification');
+const { sendTripAssignedAlert, sendTripCancelledAlert } = require('../services/pushService');
 
 // ── Per-document KYC status for a set of drivers ───────────────────────────
 // Mirrors adminController's recomputeDriverKycStatus "latest entry wins"
@@ -270,7 +271,7 @@ exports.sendVendorRequest = async (req, res, next) => {
 // ──────────────────────────────────────────────────────────────────
 exports.notifyBookingAssigned = async (req, res, next) => {
   try {
-    const { driverId, message } = req.body;
+    const { driverId, bookingId, message } = req.body;
     if (!driverId) {
       return res.status(400).json({ success: false, error: 'driverId is required' });
     }
@@ -288,6 +289,14 @@ exports.notifyBookingAssigned = async (req, res, next) => {
       isRead: false,
     });
 
+    // Best-effort phone push on top of the in-app Notification row above —
+    // the in-app list only surfaces this once the driver opens/polls the
+    // app, which could be minutes away; a real trip assignment is
+    // time-sensitive the same way a vendor's "new booking" alert is.
+    if (driver.fcmToken) {
+      sendTripAssignedAlert(driver.fcmToken, { bookingId, message });
+    }
+
     res.json({ success: true });
   } catch (error) {
     next(error);
@@ -300,13 +309,14 @@ exports.notifyBookingAssigned = async (req, res, next) => {
 // Called by the CUSTOMER backend (not the vendor backend, despite this
 // route group's name — it authenticates with the same shared bridge
 // secret) whenever a booking already assigned to a driver gets cancelled
-// by the customer or the vendor. The driver app has no push channel of
-// its own, so this is the only way it learns about it before the trip
-// just silently disappears from its list on next poll.
+// by the customer or the vendor. Also pushes a phone notification now (see
+// pushService) — previously the in-app Notification row below was the only
+// way the driver learned about it, which could sit unseen for a while
+// before the trip silently disappeared from their list on next poll.
 // ──────────────────────────────────────────────────────────────────
 exports.notifyBookingCancelled = async (req, res, next) => {
   try {
-    const { driverId, cancelledBy, cancellationReason } = req.body;
+    const { driverId, bookingId, cancelledBy, cancellationReason } = req.body;
     if (!driverId) {
       return res.status(400).json({ success: false, error: 'driverId is required' });
     }
@@ -326,6 +336,10 @@ exports.notifyBookingCancelled = async (req, res, next) => {
       type: 'BOOKING_CANCELLED',
       isRead: false,
     });
+
+    if (driver.fcmToken) {
+      sendTripCancelledAlert(driver.fcmToken, { bookingId, who, cancellationReason });
+    }
 
     res.json({ success: true });
   } catch (error) {

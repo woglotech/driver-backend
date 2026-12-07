@@ -746,6 +746,26 @@ exports.markAllNotificationsRead = async (req, res, next) => {
   }
 };
 
+// @desc    Register/refresh this device's FCM token so pushService can
+//          actually reach the driver (trip assigned/cancelled alerts) —
+//          overwrites any previous token, matching the single-device
+//          session model the rest of this schema already enforces.
+// @route   POST /api/v1/driver/fcm-token
+// @access  Private
+exports.registerFcmToken = async (req, res, next) => {
+  try {
+    const { fcmToken } = req.body;
+    if (!fcmToken) {
+      return res.status(400).json({ success: false, error: 'fcmToken is required' });
+    }
+
+    await Driver.findByIdAndUpdate(req.driver._id, { fcmToken });
+    res.json({ success: true });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // @desc    Get past completed/cancelled rides
 // @route   GET /api/v1/driver/past-rides
 // @access  Private
