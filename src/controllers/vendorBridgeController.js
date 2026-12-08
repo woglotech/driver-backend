@@ -15,7 +15,7 @@ const VendorRequest = require('../models/VendorRequest');
 const Vehicle = require('../models/Vehicle');
 const Event = require('../models/Event');
 const Notification = require('../models/Notification');
-const { sendTripAssignedAlert, sendTripCancelledAlert } = require('../services/pushService');
+const { sendTripAssignedAlert, sendTripCancelledAlert, notifyDriverGeneral } = require('../services/pushService');
 
 // ── Per-document KYC status for a set of drivers ───────────────────────────
 // Mirrors adminController's recomputeDriverKycStatus "latest entry wins"
@@ -236,13 +236,16 @@ exports.sendVendorRequest = async (req, res, next) => {
     });
 
     // Push an in-app notification to the driver
+    const vendorRequestTitle = 'New Vendor Request';
+    const vendorRequestMessage = `${vendorName} has sent you a partnership request. Check Vendor Requests section.`;
     await Notification.create({
       driver: driverId,
-      title: 'New Vendor Request',
-      message: `${vendorName} has sent you a partnership request. Check Vendor Requests section.`,
+      title: vendorRequestTitle,
+      message: vendorRequestMessage,
       type: 'VENDOR_REQUEST',
       isRead: false,
     });
+    notifyDriverGeneral(driverId, { title: vendorRequestTitle, body: vendorRequestMessage });
 
     res.status(201).json({
       success: true,
@@ -535,15 +538,17 @@ exports.assignVehicle = async (req, res, next) => {
     }
 
     // Notify driver of vehicle assignment
+    const vehicleAssignedMessage = `${vendorName} has assigned vehicle ${vehicleDetails.licensePlate} to you${
+      fromDate ? ` from ${new Date(fromDate).toLocaleDateString('en-IN')}` : ''
+    }${toDate ? ` to ${new Date(toDate).toLocaleDateString('en-IN')}` : ''}.`;
     await Notification.create({
       driver: driverId,
       title: 'Vehicle Assigned',
-      message: `${vendorName} has assigned vehicle ${vehicleDetails.licensePlate} to you${
-        fromDate ? ` from ${new Date(fromDate).toLocaleDateString('en-IN')}` : ''
-      }${toDate ? ` to ${new Date(toDate).toLocaleDateString('en-IN')}` : ''}.`,
+      message: vehicleAssignedMessage,
       type: 'VEHICLE_ASSIGNED',
       isRead: false,
     });
+    notifyDriverGeneral(driverId, { title: 'Vehicle Assigned', body: vehicleAssignedMessage });
 
     res.json({
       success: true,
@@ -703,13 +708,15 @@ exports.removeVendorPartnership = async (req, res, next) => {
     });
 
     // 4. Notify driver
+    const partnershipTerminatedMessage = 'A vendor has removed you from their driver list and unassigned any vehicles.';
     await Notification.create({
       driver: driverId,
       title: 'Partnership Terminated',
-      message: `A vendor has removed you from their driver list and unassigned any vehicles.`,
+      message: partnershipTerminatedMessage,
       type: 'PARTNERSHIP_REMOVED',
       isRead: false,
     });
+    notifyDriverGeneral(driverId, { title: 'Partnership Terminated', body: partnershipTerminatedMessage });
 
     res.json({
       success: true,
@@ -779,13 +786,15 @@ exports.acceptVendorRequest = async (req, res, next) => {
     }
 
     // Notify driver
+    const partnershipAcceptedMessage = `Your partnership with ${request.vendorName} has been simulated as accepted.`;
     await Notification.create({
       driver: driverId,
       title: 'Partnership Accepted (Simulation)',
-      message: `Your partnership with ${request.vendorName} has been simulated as accepted.`,
+      message: partnershipAcceptedMessage,
       type: 'VENDOR_REQUEST',
       isRead: false,
     });
+    notifyDriverGeneral(driverId, { title: 'Partnership Accepted (Simulation)', body: partnershipAcceptedMessage });
 
     res.json({ success: true, message: 'Request accepted successfully' });
   } catch (error) {
@@ -829,14 +838,16 @@ exports.deleteVendorAccount = async (req, res, next) => {
 
     // 5. Notify all affected drivers
     const affectedDriverIds = [...new Set(vehicles.map(v => v.driver?.toString()).filter(Boolean))];
+    const vendorDeletedMessage = 'A vendor you were partnered with has deleted their account. All associated requests and vehicle assignments have been removed.';
     for (const driverId of affectedDriverIds) {
       await Notification.create({
         driver: driverId,
         title: 'Vendor Account Deleted',
-        message: 'A vendor you were partnered with has deleted their account. All associated requests and vehicle assignments have been removed.',
+        message: vendorDeletedMessage,
         type: 'PARTNERSHIP_REMOVED',
         isRead: false,
       });
+      notifyDriverGeneral(driverId, { title: 'Vendor Account Deleted', body: vendorDeletedMessage });
     }
 
     res.json({

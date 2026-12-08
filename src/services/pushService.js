@@ -110,4 +110,72 @@ async function sendTripCancelledAlert(fcmToken, { bookingId, who, cancellationRe
   });
 }
 
-module.exports = { sendTripAssignedAlert, sendTripCancelledAlert };
+/// Sends a normal, one-shot push for everything that isn't a trip
+/// assigned/cancelled alert — admin reminders/messages, vendor partnership
+/// requests, vehicle assigned, partnership removed/terminated, vendor
+/// account deleted, etc. These previously only ever wrote an in-app
+/// Notification row. Uses its own "general_alerts" channel/default sound —
+/// deliberately not the trip_alert tone, since none of these need to be
+/// loud or urgent the way an incoming trip does.
+async function sendGeneralAlert(fcmToken, { title, body, data = {} }) {
+  const fcm = getAdmin();
+  if (!fcm || !fcmToken) return false;
+
+  try {
+    const { getMessaging } = require('firebase-admin/messaging');
+    await getMessaging().send({
+      token: fcmToken,
+      notification: { title, body },
+      // Tags every general alert so the app can tell it apart from a trip
+      // alert in its onMessage foreground handler (Android doesn't
+      // auto-display a `notification` payload while the app is in the
+      // foreground — see firebase_messaging_service.dart).
+      data: { type: 'general_alert', ...data },
+      android: {
+        priority: 'high',
+        notification: {
+          // Separate channel id from 'trip_alerts' so it gets the default
+          // system sound, not trip_alert.wav.
+          channelId: 'general_alerts',
+          sound: 'default',
+        },
+      },
+      apns: {
+        payload: {
+          aps: {
+            sound: 'default',
+            'content-available': 1,
+          },
+        },
+      },
+    });
+    return true;
+  } catch (err) {
+    console.warn(`FCM general alert failed for token ${fcmToken}:`, err.message);
+    return false;
+  }
+}
+
+/// Convenience wrapper for call sites that only have a driverId on hand —
+/// looks the fcmToken up itself. Best-effort and silent: a driver with no
+/// registered device, or a lookup error, should never surface as a failure
+/// (the in-app Notification row is already saved by the time this runs).
+async function notifyDriverGeneral(driverId, { title, body, data = {} }) {
+  if (!driverId) return false;
+  try {
+    const Driver = require('../models/Driver');
+    const driver = await Driver.findById(driverId).select('fcmToken');
+    if (!driver?.fcmToken) return false;
+    return await sendGeneralAlert(driver.fcmToken, { title, body, data });
+  } catch (err) {
+    console.warn(`notifyDriverGeneral failed for driver ${driverId}:`, err.message);
+    return false;
+  }
+}
+
+module.exports = {
+  sendTripAssignedAlert,
+  sendTripCancelledAlert,
+  sendGeneralAlert,
+  notifyDriverGeneral,
+};

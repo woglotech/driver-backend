@@ -5,6 +5,7 @@ const Notification = require('../models/Notification');
 const generateToken = require('../utils/generateToken');
 const { deleteDriverAccountCascade } = require('./driverController');
 const { sendWhatsAppTemplate, sendVerificationStatusWhatsApp } = require('../utils/otpService');
+const { notifyDriverGeneral } = require('../services/pushService');
 
 // Each inner array is one requirement slot; any type within it satisfies that
 // slot. The app no longer collects a third identity document (PAN Card /
@@ -29,6 +30,7 @@ function driverPhotoUrl(req, driverId, hasPhoto) {
 async function notifyDriver(driverId, title, message, type) {
   try {
     await Notification.create({ driver: driverId, title, message, type });
+    notifyDriverGeneral(driverId, { title, body: message });
   } catch (err) {
     console.error('Failed to create notification:', err.message);
   }
@@ -322,6 +324,7 @@ exports.sendDriverReminder = async (req, res) => {
       message: content.message,
       type: 'general',
     });
+    notifyDriverGeneral(driverId, { title: content.title, body: content.message });
 
     // Best-effort — a driver with no phone on file, or the WhatsApp template
     // not being approved yet, shouldn't fail the whole reminder when the

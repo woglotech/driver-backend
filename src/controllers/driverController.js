@@ -9,6 +9,7 @@ const Support = require('../models/Support');
 const Kyc = require('../models/Kyc');
 const Otp = require('../models/Otp');
 const Trip = require('../models/Trip');
+const { notifyDriverGeneral } = require('../services/pushService');
 
 // @desc    Serve a driver's profile picture — a proxy URL for it instead of
 //          embedding the (potentially large, uncompressed) base64 string in
@@ -369,6 +370,10 @@ exports.deleteVendorRequest = async (req, res, next) => {
       message: `You have removed the vendor partnership. All associated vehicle assignments have been cleared.`,
       type: 'PARTNERSHIP_REMOVED',
       isRead: false,
+    });
+    notifyDriverGeneral(driverId, {
+      title: 'Vendor Removed',
+      body: 'You have removed the vendor partnership. All associated vehicle assignments have been cleared.',
     });
 
     res.json({ success: true, message: 'Vendor request and associated vehicles deleted successfully' });
