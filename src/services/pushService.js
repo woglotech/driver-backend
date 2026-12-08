@@ -61,7 +61,12 @@ async function sendPush(fcmToken, { title, body, data = {} }) {
           // (firebase_messaging_service.dart) and the manifest's
           // default_notification_channel_id.
           channelId: 'trip_alerts',
-          sound: 'default',
+          // Name of res/raw/trip_alert.wav (no extension) — a 30s custom
+          // alert tone, replacing the stock system sound so a trip alert is
+          // actually noticeable. Played once by the OS (same cap as iOS
+          // below); unlike the vendor app this isn't looped by a foreground
+          // service, since that wasn't asked for here.
+          sound: 'trip_alert',
           priority: 'max',
           visibility: 'public',
         },
@@ -69,7 +74,9 @@ async function sendPush(fcmToken, { title, body, data = {} }) {
       apns: {
         payload: {
           aps: {
-            sound: 'default',
+            // trip_alert.caf, bundled in Runner — Apple's hard cap on a
+            // push sound is 30s played once, which this matches exactly.
+            sound: 'trip_alert.caf',
             'content-available': 1,
           },
         },
