@@ -329,7 +329,9 @@ exports.notifyBookingCancelled = async (req, res, next) => {
       return res.status(404).json({ success: false, error: 'Driver not found' });
     }
 
-    const who = cancelledBy === 'vendor' ? 'the vendor' : 'the customer';
+    const who = cancelledBy === 'vendor' ? 'the vendor'
+      : cancelledBy === 'admin' ? 'Woglo support'
+      : 'the customer';
     await Notification.create({
       driver: driverId,
       title: 'Trip Cancelled',
